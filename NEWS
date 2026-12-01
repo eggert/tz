@@ -33,7 +33,7 @@ Unreleased, experimental changes
 
     localtime no longer generates the wrong weekday for proleptic TZ
     settings in common platforms where int is narrower than time_t.
-    (Problem reported by Liang Hu.)  The bug, introduced in 2025a, is
+    (Problem reported by Liang Hu.)  The bug, introduced in 2026d, is
     most noticeable in slim TZif files where the settings can apply
     before the year 2038.
 

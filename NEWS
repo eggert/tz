@@ -37,6 +37,13 @@ Unreleased, experimental changes
     most noticeable in slim TZif files where the settings can apply
     before the year 2038.
 
+    localtime no longer has undefined behavior with unrealistic
+    settings like TZ="XXX5YYY,M2.4.0/1,M2.5.0", where some years have
+    transitions and others do not.  (Problem reported by Arnav Garg.)
+    Also, handle TZif files when the last leap second is after the
+    last explicit transition, which means we need to fill out the
+    table from the proleptic TZ string somewhat further.
+
     zic -r/@HI no longer outputs duplicate transition timestamps when
     HI is the UTC start of the 403rd year after the last ordinary
     transition.  (Problem reported by Dmitry Khalanskiy.)  This fixes

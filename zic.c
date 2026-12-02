@@ -3455,6 +3455,21 @@ outzone(const struct zone *zpfirst, ptrdiff_t zonecount)
 		}
 	}
 	if (do_extend) {
+		/* How many years to generate.  This is two years larger than
+		   the obvious 400, to avoid edge cases.  E.g., suppose a rule
+		   applies from 2012 on with transitions in March and
+		   September, plus one-off transitions in November 2013, and
+		   suppose the rule cannot be expressed as a proleptic TZ
+		   string.  If zic looked only at the last 400 years, it would
+		   set max_year=2413, with the intent that the 400 years 2014
+		   through 2413 will be repeated.  The last transition listed
+		   in the tzfile would be in 2413-09, less than 400 years
+		   after the last one-off transition in 2013-11.  Two years is
+		   not overkill for localtime.c, as a one-year bump would
+		   mishandle 2023d's America/Ciudad_Juarez for November
+		   2422.  */
+		enum { years_of_observations = YEARSPERREPEAT + 2 };
+
 		if (min_year >= ZIC_MIN + years_of_observations)
 			min_year -= years_of_observations;
 		else	min_year = ZIC_MIN;

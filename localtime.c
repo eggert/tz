@@ -1670,6 +1670,18 @@ tzparse(const char *name, struct state *sp, struct state const *basep)
 		int timecnt;
 		time_t janfirst, repeatbeg, year, yearbeg, yearlim;
 		int_fast32_t janoffset = 0;
+		time_t windowlo = max(atlo, leaplo);
+	        int_fast64_t windowsecs = SECSPERREPEAT + (DAYSPERLYEAR
+							   * SECSPERDAY);
+		time_t windowlim = (windowlo <= TIME_T_MAX - windowsecs
+				    ? windowlo + windowsecs
+				    : TIME_T_MAX);
+		/* 42 handles even the perverse TZ="XXX5YYY5,M2.4.0,M2.5.0",
+		   which has no transitions between the transition on
+		   2088-02-29 at 02:00 and the transition on 2128-02-22 at
+		   02:00 - a 40-year gap, plus one for the previous and one
+		   for the succeeding years.  */
+		enum { PERVERSE_TZ_YEARS = 42 };
 
 		if (*name == '<') {
 			dstname = ++name;
@@ -1708,7 +1720,9 @@ tzparse(const char *name, struct state *sp, struct state const *basep)
 		sp->typecnt = 2;	/* standard time and DST */
 
 		/* Two transitions per year, from atlo forward, and going on
-		   for years_of_observations past max(atlo, leaplo).  */
+		   for at least SECSPERREPEAT (plus a bit more as needed to
+		   cover a partial initial and final year) past max(atlo,
+		   leaplo), truncating at TIME_T_MAX.  */
 		init_ttinfo(&sp->ttis[0], -stdoffset, false, 0);
 		init_ttinfo(&sp->ttis[1], -dstoffset, true, stdlen + 1);
 		timecnt = 0;
@@ -1740,7 +1754,7 @@ tzparse(const char *name, struct state *sp, struct state const *basep)
 		  janfirst = janfirst1;
 		}
 
-		yearlim = yearbeg + years_of_observations;
+		yearlim = yearbeg + YEARSPERREPEAT + PERVERSE_TZ_YEARS;
 		for (year = yearbeg; year < yearlim; year++) {
 		  int_fast32_t
 		    starttime = transtime(year, &start, stdoffset),
@@ -1772,9 +1786,11 @@ tzparse(const char *name, struct state *sp, struct state const *basep)
 		      sp->ats[timecnt] = at_added = at;
 		      sp->types[timecnt++] = reversed;
 		    }
-		    if (at_added < leaplo)
-		      yearlim = year + years_of_observations;
+		    if (at_added < windowlo)
+		      yearlim = year + YEARSPERREPEAT + PERVERSE_TZ_YEARS + 1;
 		  }
+		  if (timecnt && windowlim <= sp->ats[timecnt - 1])
+		    break;
 		  if (increment_overflow_time(&janfirst, janoffset + yearsecs))
 		    break;
 		  janoffset = 0;
@@ -1783,7 +1799,7 @@ tzparse(const char *name, struct state *sp, struct state const *basep)
 		if (! timecnt) {
 		  sp->ttis[0] = sp->ttis[1];
 		  sp->typecnt = 1;	/* Perpetual DST.  */
-		} else if (years_of_observations <= year - yearbeg)
+		} else if (windowlim <= sp->ats[timecnt - 1])
 		  sp->goahead = true;
 	} else {
 		dstlen = 0;

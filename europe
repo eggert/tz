@@ -1020,10 +1020,21 @@ Zone	Europe/Sofia	1:33:16 -	LMT	1880
 # should be carried out in all participating countries in a strictly
 # coordinated manner....)
 #
-# From Paul Eggert (2024-01-30):
-# The source for Czech data is: Kdy začíná a končí letní čas.
+# From Stanislav Hambalko (2026-11-30):
+# Government regulation No. 181/1946 Sb., of 1 October 1946, section 1, says ...
+# (The end of summer time in 1946 is set for 7 October 1946 at 03:00
+# summer time.)
+# https://www.zakonyprolidi.cz/cs/1946-181
+# https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/1946/181/
+# ... Government regulation No. 54/1949 Sb., of 1 March 1949, section 1, says:
+# (Summer time in 1949 begins on 10 April 1949 at 02:00 CET, by moving the clocks to 03:00.)
+# https://www.zakonyprolidi.cz/cs/1949-54
+# https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/1949/54/
+#
+# From Paul Eggert (2026-12-01):
+# The main source for Czech data is: Kdy začíná a končí letní čas.
 # https://kalendar.beda.cz/kdy-zacina-a-konci-letni-cas
-# Its main text disagrees with its quoted sources only in 1918,
+# Its main text disagrees with its quoted sources in 1918,
 # where the main text says spring and autumn transitions
 # occurred at 02:00 and 03:00 respectively (as usual),
 # whereas the 1918 source "Oznámení o zavedení letního času v roce 1918"
@@ -1031,17 +1042,19 @@ Zone	Europe/Sofia	1:33:16 -	LMT	1880
 # As the 1918 source appears to be a humorous piece, and it is
 # unlikely that Prague would have disagreed with its neighbors by an hour,
 # go with the main text for now.
+# The main text also disagrees with Hambalko’s source for October 1946;
+# go with Hambalko.
 #
 # We know of no English-language name for historical Czech winter time;
 # abbreviate it as "GMT", as it happened to be GMT.
 #
 # Rule	NAME	FROM	TO	-	IN	ON	AT	SAVE	LETTER/S
 Rule	Czech	1945	only	-	Apr	Mon>=1	2:00s	1:00	S
-Rule	Czech	1945	only	-	Oct	 1	2:00s	0	-
+Rule	Czech	1945	1946	-	Oct	Mon>=1	2:00s	0	-
 Rule	Czech	1946	only	-	May	 6	2:00s	1:00	S
-Rule	Czech	1946	1949	-	Oct	Sun>=1	2:00s	0	-
 Rule	Czech	1947	1948	-	Apr	Sun>=15	2:00s	1:00	S
-Rule	Czech	1949	only	-	Apr	 9	2:00s	1:00	S
+Rule	Czech	1947	1949	-	Oct	Sun>=1	2:00s	0	-
+Rule	Czech	1949	only	-	Apr	10	2:00s	1:00	S
 # Zone	NAME		STDOFF	RULES	FORMAT	[UNTIL]
 Zone	Europe/Prague	0:57:44 -	LMT	1850
 			0:57:44	-	PMT	1891 Oct    # Prague Mean Time

@@ -5,6 +5,7 @@ Unreleased, experimental changes
   Briefly:
     Greenland will fall back 2 hours on 2027-10-31 to shift to -03/-02.
     Western Canada’s summer 2026 transitions better match its laws.
+    Czech transitions in fall 1946 and spring 1949 have one-day fixes.
     Weekday calculations fixed for proleptic POSIX TZ settings.
 
   Changes to future timestamps
@@ -13,6 +14,12 @@ Unreleased, experimental changes
     in order to shift from -02/-01 to -03/-02 while maintaining EU DST
     rules.  This affects both America/Nuuk and America/Scoresbysund
     (Ittoqqortoormiit).
+
+  Changes to past timestamps
+
+    Czechoslovakia’s fall 1946 transition was on 10-07, not 10-06,
+    and its spring 1949 transition was on 04-10, not 04-09.
+    (Thanks to Stanislav Hambalko.)
 
   Changes to past abbreviations and tm_isdst flags
 

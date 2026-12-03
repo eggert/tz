@@ -345,6 +345,8 @@ function make_linkline(oldline, target, linkname, oldtarget, comment, \
 # with a Zone or a different Link.
 /^Zone/ {
   sub(/^Link/, "#Link", line[linkline[$2]])
+  delete linkline[$2]
+  delete linktarget[$2]
 }
 /^Link/ {
   sub(/^Link/, "#Link", line[linkline[$3]])

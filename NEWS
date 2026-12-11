@@ -7,6 +7,7 @@ Unreleased, experimental changes
     Western Canada’s summer 2026 transitions better match its laws.
     Czech transitions in fall 1946 and spring 1949 have one-day fixes.
     Weekday calculations fixed for proleptic POSIX TZ settings.
+    Fix localtime, strftime, etc. behavior with extreme tm_gmtoff etc.
 
   Changes to future timestamps
 
@@ -52,8 +53,11 @@ Unreleased, experimental changes
     table from the proleptic TZ string somewhat further.
 
     On platforms where ‘long’ is wider than 32 bits, offtime,
-    offtime_r and timeoff no longer misbehave when given an
+    offtime_r, strftime and timeoff no longer misbehave when given an
     unrealistic UT offset outside the 32-bit range.
+
+    strftime no longer has undefined behavior when tm_yday etc. have
+    values like INT_MAX.  (Problem reported by Elvand Lie.)
 
     zic -r/@HI no longer outputs duplicate transition timestamps when
     HI is the UTC start of the 403rd year after the last ordinary

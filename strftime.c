@@ -95,6 +95,13 @@ static_assert(MKTIME_MIGHT_OVERFLOW
 # include "localtime.c"
 #endif
 
+/* Return A / B where A and B are integers and 0 < B.  Truncate toward 0.  */
+#if PORT_TO_C89 && __STDC_VERSION__ < 199901
+# define c99div(a, b) ((a) / (b) + ((a) < 0 && 0 < (a) % (b)))
+#else
+# define c99div(a, b) ((a) / (b))
+#endif
+
 #ifndef DEPRECATE_TWO_DIGIT_YEARS
 # define DEPRECATE_TWO_DIGIT_YEARS 0
 #endif
@@ -161,7 +168,7 @@ static const struct lc_time_T	C_time_locale = {
 enum warn { IN_NONE, IN_SOME, IN_THIS, IN_ALL };
 
 static char *	_add(const char *, char *, const char *);
-static char *	_conv(int, const char *, char *, const char *);
+static char *	_conv(unsigned, const char *, char *, const char *);
 static char *	_fmt(const char *, const struct tm *, char *, const char *,
 		     enum warn *);
 static char *	_yconv(int, int, bool, bool, char *, char const *);
@@ -281,7 +288,7 @@ label:
 				pt = _fmt("%m/%d/%y", t, pt, ptlim, warnp);
 				continue;
 			case 'd':
-				pt = _conv(t->tm_mday, "%02d", pt, ptlim);
+				pt = _conv(t->tm_mday, "%02u", pt, ptlim);
 				continue;
 			case 'E':
 			case 'O':
@@ -296,21 +303,21 @@ label:
 				*/
 				goto label;
 			case 'e':
-				pt = _conv(t->tm_mday, "%2d", pt, ptlim);
+				pt = _conv(t->tm_mday, "%2u", pt, ptlim);
 				continue;
 			case 'F':
 				pt = _fmt("%Y-%m-%d", t, pt, ptlim, warnp);
 				continue;
 			case 'H':
-				pt = _conv(t->tm_hour, "%02d", pt, ptlim);
+				pt = _conv(t->tm_hour, "%02u", pt, ptlim);
 				continue;
 			case 'I':
 				pt = _conv((t->tm_hour % 12) ?
 					(t->tm_hour % 12) : 12,
-					"%02d", pt, ptlim);
+					"%02u", pt, ptlim);
 				continue;
 			case 'j':
-				pt = _conv(t->tm_yday + 1, "%03d", pt, ptlim);
+				pt = _conv(t->tm_yday + 1u, "%03u", pt, ptlim);
 				continue;
 			case 'k':
 				/*
@@ -323,7 +330,7 @@ label:
 				** "%l" have been swapped.
 				** (ado, 1993-05-24)
 				*/
-				pt = _conv(t->tm_hour, "%2d", pt, ptlim);
+				pt = _conv(t->tm_hour, "%2u", pt, ptlim);
 				continue;
 #ifdef KITCHEN_SINK
 			case 'K':
@@ -345,13 +352,13 @@ label:
 				*/
 				pt = _conv((t->tm_hour % 12) ?
 					(t->tm_hour % 12) : 12,
-					"%2d", pt, ptlim);
+					"%2u", pt, ptlim);
 				continue;
 			case 'M':
-				pt = _conv(t->tm_min, "%02d", pt, ptlim);
+				pt = _conv(t->tm_min, "%02u", pt, ptlim);
 				continue;
 			case 'm':
-				pt = _conv(t->tm_mon + 1, "%02d", pt, ptlim);
+				pt = _conv(t->tm_mon + 1u, "%02u", pt, ptlim);
 				continue;
 			case 'n':
 				pt = _add("\n", pt, ptlim);
@@ -369,7 +376,7 @@ label:
 				pt = _fmt("%I:%M:%S %p", t, pt, ptlim, warnp);
 				continue;
 			case 'S':
-				pt = _conv(t->tm_sec, "%02d", pt, ptlim);
+				pt = _conv(t->tm_sec, "%02u", pt, ptlim);
 				continue;
 			case 's':
 				{
@@ -412,9 +419,9 @@ label:
 				pt = _add("\t", pt, ptlim);
 				continue;
 			case 'U':
-				pt = _conv((t->tm_yday + DAYSPERWEEK -
+				pt = _conv((0u + t->tm_yday + DAYSPERWEEK -
 					t->tm_wday) / DAYSPERWEEK,
-					"%02d", pt, ptlim);
+					"%02u", pt, ptlim);
 				continue;
 			case 'u':
 				/*
@@ -425,7 +432,7 @@ label:
 				*/
 				pt = _conv((t->tm_wday == 0) ?
 					DAYSPERWEEK : t->tm_wday,
-					"%d", pt, ptlim);
+					"%u", pt, ptlim);
 				continue;
 			case 'V':	/* ISO 8601 week number */
 			case 'G':	/* ISO 8601 year (four digits) */
@@ -502,7 +509,7 @@ label:
 							w = 53;
 #endif /* defined XPG4_1994_04_09 */
 					if (*format == 'V')
-						pt = _conv(w, "%02d",
+						pt = _conv(w, "%02u",
 							pt, ptlim);
 					else if (*format == 'g') {
 						*warnp = IN_ALL;
@@ -523,14 +530,14 @@ label:
 				pt = _fmt("%e-%b-%Y", t, pt, ptlim, warnp);
 				continue;
 			case 'W':
-				pt = _conv((t->tm_yday + DAYSPERWEEK -
+				pt = _conv((0u + t->tm_yday + DAYSPERWEEK -
 					(t->tm_wday ?
 					(t->tm_wday - 1) :
 					(DAYSPERWEEK - 1))) / DAYSPERWEEK,
-					"%02d", pt, ptlim);
+					"%02u", pt, ptlim);
 				continue;
 			case 'w':
-				pt = _conv(t->tm_wday, "%d", pt, ptlim);
+				pt = _conv(t->tm_wday, "%u", pt, ptlim);
 				continue;
 			case 'X':
 				pt = _fmt(Locale->X_fmt, t, pt, ptlim, warnp);
@@ -578,9 +585,10 @@ label:
 				long		diff;
 				char const *	sign;
 				bool negative;
-
+				char buf[INT_STRLEN_MAXIMUM(long) + 1];
 # ifdef TM_GMTOFF
 				diff = t->TM_GMTOFF;
+				negative = diff < 0;
 # else
 				/*
 				** C99 and later say that the UT offset must
@@ -605,18 +613,19 @@ label:
 					continue;
 				if (t->tm_isdst == 0)
 #  if USG_COMPAT
-					diff = -timezone;
+					diff = timezone;
 #  else
 					continue;
 #  endif
 				else
 #  if ALTZONE
-					diff = -altzone;
+					diff = altzone;
 #  else
 					continue;
 #  endif
+				negative = 0 < diff;
 # endif
-				negative = diff < 0;
+
 				if (diff == 0) {
 # ifdef TM_ZONE
 				  negative = t->TM_ZONE[0] == '-';
@@ -630,13 +639,16 @@ label:
 				}
 				if (negative) {
 					sign = "-";
-					diff = -diff;
 				} else	sign = "+";
 				pt = _add(sign, pt, ptlim);
-				diff /= SECSPERMIN;
+
+				diff = c99div(diff, SECSPERMIN);
+				if (diff < 0)
+				  diff = -diff;
 				diff = (diff / MINSPERHOUR) * 100 +
 					(diff % MINSPERHOUR);
-				pt = _conv(diff, "%04d", pt, ptlim);
+				sprintf(buf, "%04ld", diff);
+				pt = _add(buf, pt, ptlim);
 				}
 #endif
 				continue;
@@ -656,9 +668,9 @@ label:
 }
 
 static char *
-_conv(int n, const char *format, char *pt, const char *ptlim)
+_conv(unsigned n, const char *format, char *pt, const char *ptlim)
 {
-	char	buf[INT_STRLEN_MAXIMUM(int) + 1];
+	char buf[INT_STRLEN_MAXIMUM(unsigned) + 1];
 
 	sprintf(buf, format, n);
 	return _add(buf, pt, ptlim);
@@ -699,11 +711,11 @@ _yconv(int a, int b, bool convert_top, bool convert_yy,
 		++lead;
 	}
 	if (convert_top) {
-		if (lead == 0 && trail < 0)
-			pt = _add("-0", pt, ptlim);
-		else	pt = _conv(lead, "%02d", pt, ptlim);
+	  if (trail < 0 || lead < 10)
+	    pt = _add(trail < 0 || lead < 0 ? "-" : "0", pt, ptlim);
+	  pt = _conv(lead < 0 ? -lead : lead, "%u", pt, ptlim);
 	}
 	if (convert_yy)
-		pt = _conv(((trail < 0) ? -trail : trail), "%02d", pt, ptlim);
+	  pt = _conv(trail < 0 ? -trail : trail, "%02u", pt, ptlim);
 	return pt;
 }

@@ -51,6 +51,10 @@ Unreleased, experimental changes
     last explicit transition, which means we need to fill out the
     table from the proleptic TZ string somewhat further.
 
+    On platforms where ‘long’ is wider than 32 bits, offtime,
+    offtime_r and timeoff no longer misbehave when given an
+    unrealistic UT offset outside the 32-bit range.
+
     zic -r/@HI no longer outputs duplicate transition timestamps when
     HI is the UTC start of the 403rd year after the last ordinary
     transition.  (Problem reported by Dmitry Khalanskiy.)  This fixes

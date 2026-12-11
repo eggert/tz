@@ -579,11 +579,11 @@ struct rule {
 	int_fast32_t	r_time;		/* transition time of rule */
 };
 
-static struct tm *gmtsub(struct state const *, time_t const *, int_fast32_t,
+static struct tm *gmtsub(struct state const *, time_t const *, long,
 			 struct tm *, time_t *);
 static bool increment_overflow_time(time_t *, int_fast32_2s);
 static int_fast32_2s leapcorr(struct state const *, time_t);
-static struct tm *timesub(time_t const *, int_fast32_t, struct state const *,
+static struct tm *timesub(time_t const *, long, struct state const *,
 			  struct tm *, time_t *);
 static bool tzparse(char const *, struct state *, struct state const *);
 
@@ -2075,7 +2075,7 @@ tzfree(timezone_t sp)
 ** set the applicable parts of tzname, timezone and altzone;
 ** however, it's OK to omit this step for proleptic TZ strings
 ** since in that case tzset should have already done this step correctly.
-** SETNAME's type is int_fast32_t for compatibility with gmtsub,
+** SETNAME's type is long for compatibility with gmtsub,
 ** but it is actually a boolean and its value should be 0 or 1.
 **
 ** If LTM_YEAR, store the resulting year-1900 into *LTM_YEAR rather
@@ -2084,7 +2084,7 @@ tzfree(timezone_t sp)
 
 /*ARGSUSED*/
 static struct tm *
-localsub(struct state const *sp, time_t const *timep, int_fast32_t setname,
+localsub(struct state const *sp, time_t const *timep, long setname,
 	 struct tm *tmp, time_t *ltm_year)
 {
 	register const struct ttinfo *	ttisp;
@@ -2244,7 +2244,7 @@ localtime_r(const time_t *restrict timep, struct tm *restrict tmp)
 
 static struct tm *
 gmtsub(ATTRIBUTE_MAYBE_UNUSED struct state const *sp, time_t const *timep,
-       int_fast32_t offset, struct tm *tmp, time_t *ltm_year)
+       long offset, struct tm *tmp, time_t *ltm_year)
 {
 	register struct tm *	result;
 
@@ -2307,19 +2307,28 @@ offtime(time_t const *timep, long offset)
 # endif
 #endif
 
+/* A signed integer type wide enough to represent any year computed by
+   timesub without overflow, even when long is wider than time_t.
+   Ideally this would be the narrowest signed type wide enough to hold
+   both TIME_T_MAX and LONG_MAX when divided by the number of seconds
+   in a year.  In practice intmax_t is the narrowest type that
+   suffices in the common case when time_t is 64 bits, and on any
+   standard C platform intmax_t suffices though it may be too wide.  */
+typedef intmax_t year_t;
+
 /*
 ** Return the number of leap years through the end of the given year
 ** where, to make the math easy, the answer for year zero is defined as zero.
 */
 
-static time_t
-leaps_thru_end_of_nonneg(time_t y)
+static year_t
+leaps_thru_end_of_nonneg(year_t y)
 {
   return y / 4 - y / 100 + y / 400;
 }
 
-static time_t
-leaps_thru_end_of(time_t y)
+static year_t
+leaps_thru_end_of(year_t y)
 {
   return (y < 0
 	  ? -1 - leaps_thru_end_of_nonneg(-1 - y)
@@ -2327,24 +2336,25 @@ leaps_thru_end_of(time_t y)
 }
 
 /* The possibly-negative remainder when dividing T by DAYSPERWEEK.
-   T can be a count of years or days that fits in time_t because it is
+   T can be a count of years or days that fits in year_t because it is
    derived from a count of seconds.  Return int to help the compiler.  */
 static int
-weekrem(time_t t)
+weekrem(year_t t)
 {
   return t % DAYSPERWEEK;
 }
 
 static struct tm *
-timesub(const time_t *timep, int_fast32_t offset,
+timesub(const time_t *timep, long offset,
 	const struct state *sp, struct tm *tmp, time_t *ltm_year)
 {
 	register time_t			tdays;
 	register const int *		ip;
 	int_fast32_2s corr;
 	register int			i;
-	int_fast32_t idays, rem, dayoff, dayrem;
-	time_t y;
+	int_fast32_t idays, rem, dayrem;
+	long dayoff;
+	year_t y, trepeats;
 
 	/* If less than SECSPERMIN, the number of seconds since the
 	   most recent positive leap second; otherwise, do not add 1
@@ -2378,12 +2388,13 @@ timesub(const time_t *timep, int_fast32_t offset,
 	   sans overflow.  But calculate against 1570 (EPOCH_YEAR -
 	   YEARSPERREPEAT) instead of against 1970 so that things work
 	   for localtime values before 1970 when time_t is unsigned.  */
+	trepeats = tdays / DAYSPERREPEAT;
 	dayrem = tdays % DAYSPERREPEAT;
 	dayrem += dayoff % DAYSPERREPEAT;
 	y = (EPOCH_YEAR - YEARSPERREPEAT
 	     + ((1 + dayoff / DAYSPERREPEAT + dayrem / DAYSPERREPEAT
 		 - ((dayrem % DAYSPERREPEAT) < 0)
-		 + tdays / DAYSPERREPEAT)
+		 + trepeats)
 		* YEARSPERREPEAT));
 	/* idays = (tdays + dayoff) mod DAYSPERREPEAT, sans overflow.  */
 	idays = tdays % DAYSPERREPEAT;
@@ -2393,7 +2404,7 @@ timesub(const time_t *timep, int_fast32_t offset,
 	while (year_days(y) <= idays) {
 		int tdelta = idays / DAYSPERLYEAR;
 		int_fast32_t ydelta = tdelta + !tdelta;
-		time_t newy = y + ydelta;
+		year_t newy = y + ydelta;
 		register int	leapdays;
 		leapdays = leaps_thru_end_of(newy - 1) -
 			leaps_thru_end_of(y - 1);
@@ -2411,11 +2422,7 @@ timesub(const time_t *timep, int_fast32_t offset,
 	    return NULL;
 	  }
 #else
-	  if (!TYPE_SIGNED(time_t) && y < TM_YEAR_BASE) {
-	    int signed_y = y;
-	    tmp->tm_year = signed_y - TM_YEAR_BASE;
-	  } else if ((!TYPE_SIGNED(time_t) || INT_MIN + TM_YEAR_BASE <= y)
-		     && y - TM_YEAR_BASE <= INT_MAX)
+	  if (INT_MIN <= y - TM_YEAR_BASE && y - TM_YEAR_BASE <= INT_MAX)
 	    tmp->tm_year = y - TM_YEAR_BASE;
 	  else {
 	    errno = EOVERFLOW;
@@ -2582,9 +2589,9 @@ mktmcpy(struct tm *dest, struct tm const *src)
 static time_t
 time2sub(struct tm *const tmp,
 	 struct tm *funcp(struct state const *, time_t const *,
-			  int_fast32_t, struct tm *, time_t *),
+			  long, struct tm *, time_t *),
 	 struct state const *sp,
-	 const int_fast32_t offset,
+	 long offset,
 	 bool *okayp,
 	 bool do_norm_secs)
 {
@@ -2815,9 +2822,9 @@ label:
 static time_t
 time2(struct tm * const	tmp,
       struct tm *funcp(struct state const *, time_t const *,
-		       int_fast32_t, struct tm *, time_t *),
+		       long, struct tm *, time_t *),
       struct state const *sp,
-      const int_fast32_t offset,
+      long offset,
       bool *okayp)
 {
 	time_t	t;
@@ -2834,9 +2841,9 @@ time2(struct tm * const	tmp,
 static time_t
 time1(struct tm *const tmp,
       struct tm *funcp(struct state const *, time_t const *,
-		       int_fast32_t, struct tm *, time_t *),
+		       long, struct tm *, time_t *),
       struct state const *sp,
-      const int_fast32_t offset)
+      long offset)
 {
 	register time_t			t;
 	register int			samei, otheri;

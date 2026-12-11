@@ -461,11 +461,24 @@ label:
 					int	yday;
 					int	wday;
 					int	w;
+					int repeats = c99div(t->tm_yday,
+							     DAYSPERREPEAT);
+
+					/* woff is such that yday - wday + woff
+					   is nonnegative even if yday and wday
+					   have extreme values.  */
+					int_fast32_t woff =
+					  ((DAYSPERREPEAT - 1
+					    + 2 * (DAYSPERWEEK - 1))
+					   / DAYSPERWEEK
+					   * DAYSPERWEEK);
 
 					year = t->tm_year;
-					base = TM_YEAR_BASE;
-					yday = t->tm_yday;
-					wday = t->tm_wday;
+					base = (TM_YEAR_BASE
+						+ repeats * YEARSPERREPEAT);
+					yday = (t->tm_yday
+						- repeats * DAYSPERREPEAT);
+					wday = t->tm_wday % DAYSPERWEEK;
 					for ( ; ; ) {
 						int	len;
 						int	bot;
@@ -476,8 +489,9 @@ label:
 						** What yday (-3 ... 3) does
 						** the ISO year begin on?
 						*/
-						bot = ((yday + 11 - wday) %
-							DAYSPERWEEK) - 3;
+						bot = (((yday - wday + woff)
+							% DAYSPERWEEK)
+						       - 3);
 						/*
 						** What yday does the NEXT
 						** ISO year begin on?

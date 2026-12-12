@@ -464,14 +464,22 @@ label:
 					int repeats = c99div(t->tm_yday,
 							     DAYSPERREPEAT);
 
-					/* woff is such that yday - wday + woff
-					   is nonnegative even if yday and wday
-					   have extreme values.  */
+					/* woff is the smallest value such that
+					   woff%DAYSPERWEEK==ISO_WEEK1_MIN_DAYS
+					   and such that yday - wday + woff is
+					   nonnegative even at the extremes
+					   yday = 1 - DAYSPERREPEAT and
+					   wday = DAYSPERWEEK - 1.  */
+					enum {
+					  ISO_WEEK1_MIN_DAYS = 4,
+					  ISO_WEEK1_MIN_YDAY =
+					    ISO_WEEK1_MIN_DAYS - DAYSPERWEEK
+					};
+					static_assert(
+					  DAYSPERREPEAT % DAYSPERWEEK == 0);
 					int_fast32_t woff =
-					  ((DAYSPERREPEAT - 1
-					    + 2 * (DAYSPERWEEK - 1))
-					   / DAYSPERWEEK
-					   * DAYSPERWEEK);
+					  (DAYSPERREPEAT + DAYSPERWEEK
+					   + ISO_WEEK1_MIN_DAYS);
 
 					year = t->tm_year;
 					base = (TM_YEAR_BASE
@@ -486,19 +494,21 @@ label:
 
 						len = year_sum_days(year, base);
 						/*
-						** What yday (-3 ... 3) does
-						** the ISO year begin on?
+						** What yday in the range
+						**    ISO_WEEK1_MIN_YDAY
+						** .. (ISO_WEEK1_MIN_DAYS - 1)
+						** does the ISO year begin on?
 						*/
-						bot = (((yday + 11 - wday + woff)
+						bot = (((yday - wday + woff)
 							% DAYSPERWEEK)
-						       - 3);
+						       + ISO_WEEK1_MIN_YDAY);
 						/*
 						** What yday does the NEXT
 						** ISO year begin on?
 						*/
 						top = bot -
 							(len % DAYSPERWEEK);
-						if (top < -3)
+						if (top < ISO_WEEK1_MIN_YDAY)
 							top += DAYSPERWEEK;
 						top += len;
 						if (yday >= top) {
@@ -544,11 +554,12 @@ label:
 				pt = _fmt("%e-%b-%Y", t, pt, ptlim, warnp);
 				continue;
 			case 'W':
-				pt = _conv((0u + t->tm_yday + DAYSPERWEEK -
-					(t->tm_wday ?
-					(t->tm_wday - 1u) :
-					(DAYSPERWEEK - 1))) / DAYSPERWEEK,
-					"%02u", pt, ptlim);
+				pt = _conv(((t->tm_yday
+					     + (t->tm_wday
+						? 1u + DAYSPERWEEK - t->tm_wday
+						: 1u))
+					    / DAYSPERWEEK),
+					   "%02u", pt, ptlim);
 				continue;
 			case 'w':
 				pt = _conv(t->tm_wday, "%u", pt, ptlim);

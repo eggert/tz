@@ -489,7 +489,7 @@ label:
 						** What yday (-3 ... 3) does
 						** the ISO year begin on?
 						*/
-						bot = (((yday - wday + woff)
+						bot = (((yday + 11 - wday + woff)
 							% DAYSPERWEEK)
 						       - 3);
 						/*
@@ -546,7 +546,7 @@ label:
 			case 'W':
 				pt = _conv((0u + t->tm_yday + DAYSPERWEEK -
 					(t->tm_wday ?
-					(t->tm_wday - 1) :
+					(t->tm_wday - 1u) :
 					(DAYSPERWEEK - 1))) / DAYSPERWEEK,
 					"%02u", pt, ptlim);
 				continue;

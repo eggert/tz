@@ -484,6 +484,15 @@ typedef int_fast32_t int_fast32_2s;
 typedef int_fast64_t int_fast32_2s;
 #endif
 
+/* A signed integer type wide enough to represent any year computed by
+   timesub without overflow, even when long is wider than time_t.
+   Ideally this would be the narrowest signed type wide enough to hold
+   both TIME_T_MAX and LONG_MAX when divided by the number of seconds
+   in a year.  In practice intmax_t is the narrowest type that
+   suffices in the common case when time_t is 64 bits, and on any
+   standard C platform intmax_t suffices though it may be too wide.  */
+typedef intmax_t year_type;
+
 struct ttinfo {				/* time type information */
 	int_least32_t	tt_utoff;	/* UT offset in seconds; in the range
 					   -2**31 + 1 .. 2**31 - 1  */
@@ -2307,28 +2316,19 @@ offtime(time_t const *timep, long offset)
 # endif
 #endif
 
-/* A signed integer type wide enough to represent any year computed by
-   timesub without overflow, even when long is wider than time_t.
-   Ideally this would be the narrowest signed type wide enough to hold
-   both TIME_T_MAX and LONG_MAX when divided by the number of seconds
-   in a year.  In practice intmax_t is the narrowest type that
-   suffices in the common case when time_t is 64 bits, and on any
-   standard C platform intmax_t suffices though it may be too wide.  */
-typedef intmax_t year_t;
-
 /*
 ** Return the number of leap years through the end of the given year
 ** where, to make the math easy, the answer for year zero is defined as zero.
 */
 
-static year_t
-leaps_thru_end_of_nonneg(year_t y)
+static year_type
+leaps_thru_end_of_nonneg(year_type y)
 {
   return y / 4 - y / 100 + y / 400;
 }
 
-static year_t
-leaps_thru_end_of(year_t y)
+static year_type
+leaps_thru_end_of(year_type y)
 {
   return (y < 0
 	  ? -1 - leaps_thru_end_of_nonneg(-1 - y)
@@ -2336,10 +2336,10 @@ leaps_thru_end_of(year_t y)
 }
 
 /* The possibly-negative remainder when dividing T by DAYSPERWEEK.
-   T can be a count of years or days that fits in year_t because it is
+   T can be a count of years or days that fits in year_type because it is
    derived from a count of seconds.  Return int to help the compiler.  */
 static int
-weekrem(year_t t)
+weekrem(year_type t)
 {
   return t % DAYSPERWEEK;
 }
@@ -2354,7 +2354,7 @@ timesub(const time_t *timep, long offset,
 	register int			i;
 	int_fast32_t idays, rem, dayrem;
 	long dayoff;
-	year_t y, trepeats;
+	year_type y, trepeats;
 
 	/* If less than SECSPERMIN, the number of seconds since the
 	   most recent positive leap second; otherwise, do not add 1
@@ -2404,7 +2404,7 @@ timesub(const time_t *timep, long offset,
 	while (year_days(y) <= idays) {
 		int tdelta = idays / DAYSPERLYEAR;
 		int_fast32_t ydelta = tdelta + !tdelta;
-		year_t newy = y + ydelta;
+		year_type newy = y + ydelta;
 		register int	leapdays;
 		leapdays = leaps_thru_end_of(newy - 1) -
 			leaps_thru_end_of(y - 1);

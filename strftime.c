@@ -219,6 +219,10 @@ strftime(char *restrict s, size_t maxsize, char const *restrict format,
 	return p - s;
 }
 
+/* _fmt's woff calculation assumes the following,
+   which must be true anyway for repeats to work.  */
+static_assert(DAYSPERREPEAT % DAYSPERWEEK == 0);
+
 static char *
 _fmt(const char *format, const struct tm *t, char *pt,
      const char *ptlim, enum warn *warnp)
@@ -475,8 +479,6 @@ label:
 					  ISO_WEEK1_MIN_YDAY =
 					    ISO_WEEK1_MIN_DAYS - DAYSPERWEEK
 					};
-					static_assert(
-					  DAYSPERREPEAT % DAYSPERWEEK == 0);
 					int_fast32_t woff =
 					  (DAYSPERREPEAT + DAYSPERWEEK
 					   + ISO_WEEK1_MIN_DAYS);

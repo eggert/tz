@@ -132,7 +132,7 @@ dogmt(void)
 		}
 		to = 0;
 		fakeenv[to++] = tzeutc0;
-		for (from = 1; environ[from] != NULL; ++from)
+		for (from = 0; environ[from]; from++)
 			if (strncmp(environ[from], "TZ=", 3) != 0)
 				fakeenv[to++] = environ[from];
 		fakeenv[to] = NULL;

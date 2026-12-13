@@ -589,11 +589,11 @@ struct rule {
 };
 
 static struct tm *gmtsub(struct state const *, time_t const *, long,
-			 struct tm *, time_t *);
+			 struct tm *, year_type *);
 static bool increment_overflow_time(time_t *, int_fast32_2s);
 static int_fast32_2s leapcorr(struct state const *, time_t);
 static struct tm *timesub(time_t const *, long, struct state const *,
-			  struct tm *, time_t *);
+			  struct tm *, year_type *);
 static bool tzparse(char const *, struct state *, struct state const *);
 
 #ifndef ALL_STATE
@@ -2094,7 +2094,7 @@ tzfree(timezone_t sp)
 /*ARGSUSED*/
 static struct tm *
 localsub(struct state const *sp, time_t const *timep, long setname,
-	 struct tm *tmp, time_t *ltm_year)
+	 struct tm *tmp, year_type *ltm_year)
 {
 	register const struct ttinfo *	ttisp;
 	register int			i;
@@ -2118,8 +2118,8 @@ localsub(struct state const *sp, time_t const *timep, long setname,
 			  years = diffyears + YEARSPERREPEAT,
 			  secs_div_2 = (diffyears * (AVGSECSPERYEAR / 2)
 					+ SECSPERREPEAT / 2),
-			  newt = t - secs_div_2 - secs_div_2,
-			  ryear;
+			  newt = t - secs_div_2 - secs_div_2;
+			year_type ryear;
 
 			result = localsub(sp, &newt, setname, tmp, &ryear);
 			if (result) {
@@ -2130,7 +2130,7 @@ localsub(struct state const *sp, time_t const *timep, long setname,
 				if (ckd_add(&result->tm_year, ryear, years))
 				  return NULL;
 # else
-				time_t newy = ryear + years;
+				year_type newy = ryear + years;
 				if (! (INT_MIN <= newy && newy <= INT_MAX))
 					return NULL;
 				result->tm_year = newy;
@@ -2253,7 +2253,7 @@ localtime_r(const time_t *restrict timep, struct tm *restrict tmp)
 
 static struct tm *
 gmtsub(ATTRIBUTE_MAYBE_UNUSED struct state const *sp, time_t const *timep,
-       long offset, struct tm *tmp, time_t *ltm_year)
+       long offset, struct tm *tmp, year_type *ltm_year)
 {
 	register struct tm *	result;
 
@@ -2346,7 +2346,7 @@ weekrem(year_type t)
 
 static struct tm *
 timesub(const time_t *timep, long offset,
-	const struct state *sp, struct tm *tmp, time_t *ltm_year)
+	const struct state *sp, struct tm *tmp, year_type *ltm_year)
 {
 	register time_t			tdays;
 	register const int *		ip;
@@ -2589,7 +2589,7 @@ mktmcpy(struct tm *dest, struct tm const *src)
 static time_t
 time2sub(struct tm *const tmp,
 	 struct tm *funcp(struct state const *, time_t const *,
-			  long, struct tm *, time_t *),
+			  long, struct tm *, year_type *),
 	 struct state const *sp,
 	 long offset,
 	 bool *okayp,
@@ -2701,19 +2701,19 @@ time2sub(struct tm *const tmp,
 	lo = TIME_T_MIN;
 	hi = TIME_T_MAX;
 	for ( ; ; ) {
+		year_type ty;
 		t = lo / 2 + hi / 2;
 		if (t < lo)
 			t = lo;
 		else if (t > hi)
 			t = hi;
-		if (! funcp(sp, &t, offset, &mytm, NULL)) {
-			/*
-			** Assume that t is too extreme to be represented in
-			** a struct tm; arrange things so that it is less
-			** extreme on the next pass.
-			*/
-			dir = (t > 0) ? 1 : -1;
-		} else	dir = tmcomp(&mytm, &yourtm);
+		funcp(sp, &t, offset, &mytm, &ty);
+		if (ty != yourtm.tm_year)
+		  dir = ty < yourtm.tm_year ? -1 : 1;
+		else {
+		  mytm.tm_year = yourtm.tm_year;
+		  dir = tmcomp(&mytm, &yourtm);
+		}
 		if (dir != 0) {
 			if (t == lo) {
 				if (t == TIME_T_MAX)
@@ -2822,7 +2822,7 @@ label:
 static time_t
 time2(struct tm * const	tmp,
       struct tm *funcp(struct state const *, time_t const *,
-		       long, struct tm *, time_t *),
+		       long, struct tm *, year_type *),
       struct state const *sp,
       long offset,
       bool *okayp)
@@ -2841,7 +2841,7 @@ time2(struct tm * const	tmp,
 static time_t
 time1(struct tm *const tmp,
       struct tm *funcp(struct state const *, time_t const *,
-		       long, struct tm *, time_t *),
+		       long, struct tm *, year_type *),
       struct state const *sp,
       long offset)
 {

@@ -74,6 +74,11 @@ Unreleased, experimental changes
     a transition or leap second is too close to an extreme value.
     (Problem reported by Aaron Elijah Mars.)
 
+    zic no longer has undefined behavior when numeric fields in its
+    input are too large to represent, such as a Rule year or an hour
+    offset with dozens of digits; it now reports such input as
+    invalid instead.
+
   Changes to commentary
 
     Commentary has been added to clarify the time zone boundary in

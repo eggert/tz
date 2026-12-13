@@ -2073,6 +2073,27 @@ infile(int fnum, char const *name)
 		error(N_("expected continuation line not found"));
 }
 
+/* Parse a decimal integer at *P, which must be in the range
+   MIN..MAX.  On success, store it in *RESULT, advance *P past it,
+   and return true.  On failure (no digits, overflow, or out of
+   range), return false.  Unlike sscanf, this has well-defined
+   behavior for numbers too large to represent.  */
+static bool
+parse_intmax(char const **p, intmax_t min, intmax_t max,
+	     intmax_t *result)
+{
+	char *end;
+	intmax_t n = 0;
+
+	errno = 0;
+	n = strtoimax(*p, &end, 10);
+	if (end == *p || errno == ERANGE || n < min || max < n)
+		return false;
+	*p = end;
+	*result = n;
+	return true;
+}
+
 /*
 ** Convert a string of one of the forms
 **	h	-h	hh:mm	-hh:mm	hh:mm:ss	-hh:mm:ss
@@ -2085,8 +2106,10 @@ static zic_t
 gethms(char const *string, char const *msgid)
 {
 	zic_t hh, r;
+	intmax_t n = 0;
+	char const *p;
 	int sign, mm = 0, ss = 0;
-	char hhx, mmx, ssx, xr = '0', xs;
+	char xr = '0';
 	int tenths = 0;
 	bool ok = true;
 
@@ -2096,23 +2119,38 @@ gethms(char const *string, char const *msgid)
 		sign = -1;
 		++string;
 	} else	sign = 1;
-	switch (sscanf(string,
-		       "%"SCNdZIC"%c%d%c%d%c%1d%*[0]%c%*[0123456789]%c",
-		       &hh, &hhx, &mm, &mmx, &ss, &ssx, &tenths, &xr, &xs)) {
-	  default: ok = false; break;
-	  case 8:
-	    ok = is_digit(xr);
-	    ATTRIBUTE_FALLTHROUGH;
-	  case 7:
-	    ok &= ssx == '.';
-	    if (ok && noise)
-	      warning(N_("fractional seconds rejected by"
-			 " pre-2018 versions of zic"));
-	    ATTRIBUTE_FALLTHROUGH;
-	  case 5: ok &= mmx == ':'; ATTRIBUTE_FALLTHROUGH;
-	  case 3: ok &= hhx == ':'; ATTRIBUTE_FALLTHROUGH;
-	  case 1: break;
+	p = string;
+	ok = parse_intmax(&p, ZIC_MIN, ZIC_MAX, &n);
+	hh = n;
+	if (ok && *p == ':') {
+		++p;
+		ok = parse_intmax(&p, INT_MIN, INT_MAX, &n);
+		mm = n;
+		if (ok && *p == ':') {
+			++p;
+			ok = parse_intmax(&p, INT_MIN, INT_MAX, &n);
+			ss = n;
+			if (ok && *p == '.') {
+				++p;
+				if (is_digit(*p)) {
+					tenths = *p++ - '0';
+					while (*p == '0')
+						++p;
+					if (is_digit(*p)) {
+						xr = *p++;
+						while (is_digit(*p))
+							++p;
+					}
+					if (noise)
+						warning(N_("fractional seconds rejected by"
+							   " pre-2018 versions of zic"));
+				} else
+					ok = false;
+			}
+		}
 	}
+	if (ok && *p != '\0')
+		ok = false;
 	if (!ok || hh < 0 ||
 		mm < 0 || mm >= MINSPERHOUR ||
 		ss < 0 || ss > SECSPERMIN) {
@@ -2325,16 +2363,19 @@ getleapdatetime(char **fields)
 	register const struct lookup *	lp;
 	zic_t				year;
 	zic_t				t;
-	char xs;
+	char const			*p;
+	intmax_t			n;
 	struct rule r;
 
-	if (sscanf(fields[LP_YEAR], "%"SCNdZIC"%c", &year, &xs) != 1) {
+	p = fields[LP_YEAR];
+	if (!parse_intmax(&p, ZIC_MIN, ZIC_MAX, &n) || *p != '\0') {
 		/*
 		** Leapin' Lizards!
 		*/
 		error(N_("invalid leaping year"));
 		return -1;
 	}
+	year = n;
 	if (!leapseen || leapmaxyear < year)
 		leapmaxyear = year;
 	if (!leapseen || leapminyear > year)
@@ -2345,12 +2386,14 @@ getleapdatetime(char **fields)
 		return -1;
 	}
 	r.r_month = lp->l_value;
-	if (! (sscanf(fields[LP_DAY], "%d%c", &r.r_dayofmonth, &xs) == 1
-	       && 0 < r.r_dayofmonth
-	       && r.r_dayofmonth <= len_months[isleap(year)][r.r_month])) {
+	p = fields[LP_DAY];
+	if (! (parse_intmax(&p, INT_MIN, INT_MAX, &n) && *p == '\0'
+	       && 0 < n
+	       && n <= len_months[isleap(year)][r.r_month])) {
 			error(N_("invalid day of month"));
 			return -1;
 	}
+	r.r_dayofmonth = n;
 	r.r_dycode = DC_DOM;
 	r.r_tod = gethms(fields[LP_TIME], N_("invalid time of day"));
 	t = rpytime(&r, year);
@@ -2419,7 +2462,8 @@ rulesub(struct rule *rp, const char *loyearp, const char *hiyearp,
 	register const char *		cp;
 	register char *			dp;
 	register char *			ep;
-	char xs;
+	char const *			p;
+	intmax_t			n;
 
 	if ((lp = byword(monthp, mon_names)) == NULL) {
 		error(N_("invalid month name"));
@@ -2466,10 +2510,12 @@ rulesub(struct rule *rp, const char *loyearp, const char *hiyearp,
 			rp->r_loyear = YEAR_32BIT_MIN - 1;
 			break;
 		default: unreachable();
-	} else if (sscanf(cp, "%"SCNdZIC"%c", &rp->r_loyear, &xs) != 1) {
+	} else if (!(p = cp,
+		     parse_intmax(&p, ZIC_MIN, ZIC_MAX, &n) && *p == '\0')) {
 		error(N_("invalid starting year"));
 		return false;
-	}
+	} else
+		rp->r_loyear = n;
 	cp = hiyearp;
 	lp = byword(cp, end_years);
 	rp->r_hiwasnum = lp == NULL;
@@ -2481,10 +2527,12 @@ rulesub(struct rule *rp, const char *loyearp, const char *hiyearp,
 			rp->r_hiyear = rp->r_loyear;
 			break;
 		default: unreachable();
-	} else if (sscanf(cp, "%"SCNdZIC"%c", &rp->r_hiyear, &xs) != 1) {
+	} else if (!(p = cp,
+		     parse_intmax(&p, ZIC_MIN, ZIC_MAX, &n) && *p == '\0')) {
 		error(N_("invalid ending year"));
 		return false;
-	}
+	} else
+		rp->r_hiyear = n;
 	if (rp->r_loyear > rp->r_hiyear) {
 		error(N_("starting year greater than ending year"));
 		return false;
@@ -2535,13 +2583,15 @@ rulesub(struct rule *rp, const char *loyearp, const char *hiyearp,
 			}
 			rp->r_wday = lp->l_value;
 		}
-		if (sscanf(ep, "%d%c", &rp->r_dayofmonth, &xs) != 1 ||
-			rp->r_dayofmonth <= 0 ||
-			(rp->r_dayofmonth > len_months[1][rp->r_month])) {
+		p = ep;
+		if (!parse_intmax(&p, INT_MIN, INT_MAX, &n) || *p != '\0' ||
+			n <= 0 ||
+			(n > len_months[1][rp->r_month])) {
 				error(N_("invalid day of month"));
 				free(dp);
 				return false;
 		}
+		rp->r_dayofmonth = n;
 	}
 	free(dp);
 	return true;

@@ -419,10 +419,6 @@ typedef long long int_fast64_t;
 #  endif
 # endif
 
-# ifndef SCNdFAST64
-#  define SCNdFAST64 PRIdFAST64
-# endif
-
 # ifndef INT_FAST32_MAX
 typedef long int_fast32_t;
 #  define INT_FAST32_MAX LONG_MAX

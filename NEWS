@@ -9,6 +9,7 @@ Unreleased, experimental changes
     Weekday calculations fixed for proleptic POSIX TZ settings.
     Fix localtime, strftime, etc. behavior with extreme tm_gmtoff etc.
     zic no longer generates invalid proleptic TZ strings.
+    zic is now more careful about parsing numbers and times.
 
   Changes to future timestamps
 
@@ -74,10 +75,14 @@ Unreleased, experimental changes
     a transition or leap second is too close to an extreme value.
     (Problem reported by Aaron Elijah Mars.)
 
-    zic no longer has undefined behavior when numeric fields in its
-    input are too large to represent, such as a Rule year or an hour
-    offset with dozens of digits; it now reports such input as
-    invalid instead.
+    zic no longer has undefined behavior when parsing invalid input
+    like a time of ‘9999999999:9999999999:9999999999’.  (Problem
+    reported by gavine.)
+
+    zic now rejects invalid input like the time ‘12:-00’, or the time
+    ‘" 12: 00"’, or (when outside the C or POSIX locale) a time that
+    uses the rare but POSIX-conforming strtol misfeature of additional
+    locale-specific subject sequence forms.
 
   Changes to commentary
 

@@ -438,6 +438,12 @@ in decreasing order of importance:
     abbreviation.
     This guarantees that all abbreviations could have been specified
     explicitly by a POSIX proleptic <code>TZ</code> string.
+    It also disallows single-letter
+    <a href="https://en.wikipedia.org/wiki/Military_time_zone">military
+    time zone abbreviations</a>,
+    which due to confusing historical use are deprecated in email by
+    <a href="https://www.rfc-editor.org/info/rfc5322/#section-4.3">Internet
+    <abbr title="Request For Comments">RFC</abbr> 5322 §4.3</a>.
     </p>
   </li>
   <li>
@@ -623,7 +629,7 @@ in decreasing order of importance:
     The leading "<code>-</code>" is a flag that the <abbr>UT</abbr> offset is in
     some sense undefined; this notation is derived
     from <a href="https://www.rfc-editor.org/info/rfc3339/">Internet
-    <abbr title="Request For Comments">RFC</abbr> 3339</a>.
+    RFC 3339</a>.
     (The abbreviation Z that
     <a href="https://www.rfc-editor.org/info/rfc9557/">Internet
     <abbr>RFC</abbr> 9557</a> uses for this concept

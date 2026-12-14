@@ -453,17 +453,6 @@ static char const *utc = etc_utc + sizeof "Etc/" - 1;
 # define MIN_TRANSITION_GAP 0
 #endif
 
-/* Limit to time zone abbreviation length in proleptic TZ strings.
-   This is distinct from TZ_MAX_CHARS, which limits TZif file contents.
-   It defaults to 254, not 255, so that desigidx_type can be an unsigned char.
-   unsigned char suffices for TZif files, so the only reason to increase
-   TZNAME_MAXIMUM is to support TZ strings specifying abbreviations
-   longer than 254 bytes.  There is little reason to do that, though,
-   as strings that long are hardly "abbreviations".  */
-#ifndef TZNAME_MAXIMUM
-# define TZNAME_MAXIMUM 254
-#endif
-
 #if TZNAME_MAXIMUM < UCHAR_MAX
 typedef unsigned char desigidx_type;
 #elif TZNAME_MAXIMUM < INT_MAX

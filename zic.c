@@ -293,7 +293,10 @@ is_digit(char c)
   return '0' <= c && c <= '9';
 }
 
-/* Bound on length of what %z can expand to.  */
+/* Bound on length of what %z can expand to.
+   abbroffset's 99 hour limit for binary TZif abbreviations entails the
+   same number of bytes as stringzone's stricter 24 hour limit
+   for proleptic TZ strings.  */
 enum { PERCENT_Z_LEN_BOUND = sizeof "+995959" - 1 };
 
 static int		charcnt;
@@ -3082,14 +3085,26 @@ abbroffset(char *buf, zic_t offset)
   }
 }
 
+/* Return the length of the prefix of STR that contains only
+   characters that POSIX allows in a time zone abbreviation.  */
+ATTRIBUTE_PURE_114833
+static int
+posixabbrlen(char const *str)
+{
+  char const *cp = str;
+  while (is_alpha(*cp) || is_digit(*cp) || *cp == '-' || *cp == '+')
+    cp++;
+  return cp - str;
+}
+
 static char const disable_percent_s[] = "";
 
-static ptrdiff_t
+static int
 doabbr(char *abbr, struct zone const *zp, char const *letters,
        bool isdst, zic_t save, bool doquotes)
 {
 	register char *	cp;
-	ptrdiff_t len;
+	int len;
 	char const *format = zp->z_format;
 	char const *slashp = strchr(format, '/');
 
@@ -3111,10 +3126,20 @@ doabbr(char *abbr, struct zone const *zp, char const *letters,
 	len = strlen(abbr);
 	if (!doquotes)
 		return len;
+
+	/* The rest of this function is for stringzone's generation
+	   of a POSIX-format TZ string, so check POSIX TZ rules.
+	   POSIX requires at least 3 bytes and imposes no
+	   system-independent maximum; localtime.c's maximum is
+	   TZNAME_MAXIMUM bytes.  */
+	if (! (3 <= len && len <= TZNAME_MAXIMUM))
+	  return -1;
 	for (cp = abbr; is_alpha(*cp); cp++)
 		continue;
-	if (len > 0 && *cp == '\0')
+	if (!*cp)
 		return len;
+	if (cp[posixabbrlen(cp)])
+	  return -1;
 	abbr[len + 2] = '\0';
 	abbr[len + 1] = '>';
 	memmove(abbr + 1, abbr, len);
@@ -3132,7 +3157,7 @@ updateminmax(const zic_t x)
 }
 
 static int
-stringoffset(char *result, zic_t offset)
+stringoffset(char *result, zic_t offset, int hoursmax)
 {
 	register int	hours;
 	register int	minutes;
@@ -3148,7 +3173,7 @@ stringoffset(char *result, zic_t offset)
 	offset /= SECSPERMIN;
 	minutes = offset % MINSPERHOUR;
 	offset /= MINSPERHOUR;
-	if (offset >= HOURSPERDAY * DAYSPERWEEK) {
+	if (hoursmax < (offset < 0 ? -offset : offset)) {
 		result[0] = '\0';
 		return 0;
 	}
@@ -3205,6 +3230,8 @@ stringrule(char *result, struct rule *const rp, zic_t save, zic_t stdoff)
 				week = rp->r_dayofmonth / DAYSPERWEEK;
 			}
 		} else	return -1;	/* "cannot happen" */
+		if (week <= 0)
+		  return -1;
 		if (wday < 0)
 			wday += DAYSPERWEEK;
 		result += sprintf(result, "M%d.%d.%d",
@@ -3216,7 +3243,7 @@ stringrule(char *result, struct rule *const rp, zic_t save, zic_t stdoff)
 	  tod += save;
 	if (tod != 2 * SECSPERMIN * MINSPERHOUR) {
 		*result++ = '/';
-		if (! stringoffset(result, tod))
+		if (! stringoffset(result, tod, HOURSPERDAY * DAYSPERWEEK - 1))
 			return -1;
 		if (tod < 0) {
 			if (compat < 2013)
@@ -3261,7 +3288,7 @@ stringzone(char *result, struct zone const *zpfirst, ptrdiff_t zonecount)
 	register int			c;
 	int				offsetlen;
 	struct rule			stdr, dstr;
-	ptrdiff_t len;
+	int len, dstlen;
 	int dstcmp;
 	struct rule *lastrp[2] = { NULL, NULL };
 	struct zone zstr[2];
@@ -3333,7 +3360,11 @@ stringzone(char *result, struct zone const *zpfirst, ptrdiff_t zonecount)
 	}
 	len = doabbr(result, stdzp, stdrp ? stdrp->r_abbrvar : NULL,
 		     false, 0, true);
-	offsetlen = stringoffset(result + len, - stdzp->z_stdoff);
+	if (len < 0) {
+	  result[0] = '\0';
+	  return -1;
+	}
+	offsetlen = stringoffset(result + len, - stdzp->z_stdoff, HOURSPERDAY);
 	if (! offsetlen) {
 		result[0] = '\0';
 		return -1;
@@ -3341,11 +3372,17 @@ stringzone(char *result, struct zone const *zpfirst, ptrdiff_t zonecount)
 	len += offsetlen;
 	if (dstrp == NULL)
 		return compat;
-	len += doabbr(result + len, dstzp, dstrp->r_abbrvar,
-		      dstrp->r_isdst, dstrp->r_save, true);
+	dstlen = doabbr(result + len, dstzp, dstrp->r_abbrvar,
+			dstrp->r_isdst, dstrp->r_save, true);
+	if (dstlen < 0) {
+	  result[0] = '\0';
+	  return -1;
+	}
+	len += dstlen;
 	if (dstrp->r_save != SECSPERMIN * MINSPERHOUR) {
 	  offsetlen = stringoffset(result + len,
-				   - (dstzp->z_stdoff + dstrp->r_save));
+				   - (dstzp->z_stdoff + dstrp->r_save),
+				   HOURSPERDAY);
 	  if (! offsetlen) {
 	    result[0] = '\0';
 	    return -1;
@@ -4177,19 +4214,15 @@ static void
 checkabbr(char const *string)
 {
 	if (strcmp(string, GRANDPARENTED) != 0) {
-		register const char *	cp;
+		int len = posixabbrlen(string);
 		const char *		mp;
 
-		cp = string;
 		mp = NULL;
-		while (is_alpha(*cp) || is_digit(*cp)
-		       || *cp == '-' || *cp == '+')
-				++cp;
-		if (noise && cp - string < 3)
+		if (noise && len < 3)
 		  mp = N_("time zone abbreviation has fewer than 3 characters");
-		if (cp - string > ZIC_MAX_ABBR_LEN_WO_WARN)
+		if (ZIC_MAX_ABBR_LEN_WO_WARN < len)
 		  mp = N_("time zone abbreviation has too many characters");
-		if (*cp != '\0')
+		if (string[len])
 		  mp = N_("time zone abbreviation differs from POSIX standard");
 		if (mp != NULL)
 		  warning(N_("%s (%s)"), _(mp), string);

@@ -8,6 +8,7 @@ Unreleased, experimental changes
     Czech transitions in fall 1946 and spring 1949 have one-day fixes.
     Weekday calculations fixed for proleptic POSIX TZ settings.
     Fix localtime, strftime, etc. behavior with extreme tm_gmtoff etc.
+    zic no longer generates invalid proleptic TZ strings.
 
   Changes to future timestamps
 
@@ -58,6 +59,11 @@ Unreleased, experimental changes
 
     strftime no longer has undefined behavior when tm_yday etc. have
     values like INT_MAX.  (Problem reported by Elvand Lie.)
+
+    zic, when given outlandish input, no longer generates proleptic TZ
+    strings that fail to conform to POSIX.1-2024.  (Problem reported
+    by Arnav Garg.)  Also, they no longer generate TZ strings with
+    abbreviations so long that localtime.c rejects them.
 
     zic -r/@HI no longer outputs duplicate transition timestamps when
     HI is the UTC start of the 403rd year after the last ordinary

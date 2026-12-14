@@ -1034,6 +1034,19 @@ static_assert(! TYPE_SIGNED(time_t) || ! SIGNED_PADDING_CHECK_NEEDED
 	((TYPE_BIT(type) - TYPE_SIGNED(type)) * 302 / 1000 + \
 	1 + TYPE_SIGNED(type))
 
+/* Limit to time zone abbreviation length in proleptic TZ strings.
+   This is distinct from TZ_MAX_CHARS, which limits TZif file contents.
+   It defaults to 254, not 255,
+   so that localtime.c's desigidx_type can be an unsigned char.
+   Because unsigned char suffices for TZif files, the only reason to increase
+   TZNAME_MAXIMUM would be to raise the limit on the length of abbreviations
+   that zic can put into proleptic TZ settings in TZif files.
+   There is little reason to do that, though, as real-world (i.e., non-joke)
+   English-language abbreviations have less than a dozen or so characters.  */
+#ifndef TZNAME_MAXIMUM
+# define TZNAME_MAXIMUM 254
+#endif
+
 /*
 ** INITIALIZE(x)
 */

@@ -312,7 +312,9 @@ extern int optind;
 #ifndef HAVE_ISSETUGID
 # if (defined __FreeBSD__ || defined __NetBSD__ || defined __OpenBSD__ \
       || defined __DragonFly__ \
-      || (defined __linux__ && !defined __GLIBC__) /* Android, musl, etc. */ \
+      || (defined __linux__ && !defined __GLIBC__ && !defined __UCLIBC__ \
+	  /* Android, musl, etc. */) \
+      || defined __CYGWIN__ \
       || (defined __APPLE__ && defined __MACH__) || defined __sun)
 #  define HAVE_ISSETUGID 1
 # else
@@ -813,10 +815,12 @@ void tzset(void);
 #endif
 
 #ifndef HAVE_DECL_TIMEGM
-# if (202311 <= __STDC_VERSION__ \
-      || defined __GLIBC__ || defined __tm_zone /* musl */ \
+# if (202311 <= __STDC_VERSION__ || 200809 < _POSIX_VERSION \
+      || defined __GLIBC__ || defined tm_zone /* musl */ \
+      || defined __ANDROID__ || defined __NEWLIB__ || defined __UCLIBC__ \
       || defined __FreeBSD__ || defined __NetBSD__ || defined __OpenBSD__ \
       || defined __DragonFly__ || defined __HAIKU__ \
+      || defined __illumos__ /* Solaris 11.4 too, but no macro for it.  */ \
       || (defined __APPLE__ && defined __MACH__))
 #  define HAVE_DECL_TIMEGM 1
 # else
@@ -845,8 +849,10 @@ extern char **environ;
 
 #ifndef HAVE_MEMPCPY
 # if (defined mempcpy \
-      || defined __FreeBSD__ || defined __NetBSD__ || defined __DragonFly__ \
-      || defined __linux__)
+      || defined __GLIBC__ || defined __linux__ || defined __NEWLIB__ \
+      || defined __FreeBSD__ || defined __NetBSD__ || defined __OpenBSD__ \
+      || defined __DragonFly__ || defined __HAIKU__ \
+      || defined __illumos__ /* Solaris 11.4 too, but no macro for it.  */)
 #  define HAVE_MEMPCPY 1
 # else
 #  define HAVE_MEMPCPY 0
@@ -905,20 +911,28 @@ time_t posix2time(time_t);
 # endif
 #endif
 
-/* Infer TM_ZONE on systems where this information is known, but suppress
-   guessing if NO_TM_ZONE is defined.  Similarly for TM_GMTOFF.  */
+/* True if tm_gmtoff and tm_zone are both known to be supported.
+   Irrelevant for tm_gmtoff if tm_gmtoff or __TM_GMTOFF are defined,
+   and similarly for tm_zone.  False otherwise.  */
 #if (200809 < _POSIX_VERSION \
-     || defined __GLIBC__ \
-     || defined __tm_zone /* musl */ \
+     || defined __GLIBC__ || defined __ANDROID__ \
      || defined __FreeBSD__ || defined __NetBSD__ || defined __OpenBSD__ \
      || defined __DragonFly__ || defined __HAIKU__ \
      || (defined __APPLE__ && defined __MACH__))
-# if !defined TM_GMTOFF && !defined NO_TM_GMTOFF
-#  define TM_GMTOFF tm_gmtoff
-# endif
-# if !defined TM_ZONE && !defined NO_TM_ZONE
-#  define TM_ZONE tm_zone
-# endif
+# define TM_GMTOFF_ZONE 1
+#else
+# define TM_GMTOFF_ZONE 0
+#endif
+
+/* Infer TM_ZONE on systems where this information is known, but suppress
+   guessing if NO_TM_ZONE is defined.  Similarly for TM_GMTOFF.  */
+#if (!defined TM_GMTOFF && !defined NO_TM_GMTOFF \
+     && (TM_GMTOFF_ZONE || defined tm_gmtoff || defined __TM_GMTOFF))
+# define TM_GMTOFF tm_gmtoff
+#endif
+#if (!defined TM_ZONE && !defined NO_TM_ZONE \
+     && (TM_GMTOFF_ZONE || defined tm_zone || defined __TM_ZONE))
+# define TM_ZONE tm_zone
 #endif
 
 /*

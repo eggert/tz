@@ -81,11 +81,7 @@ extern int __isthreaded;
 #    endif
 #   endif
 #   ifndef HAVE_SYS_SINGLE_THREADED_H
-#    if defined __GLIBC__ && 2 < __GLIBC__ + (32 <= __GLIBC_MINOR__)
-#     define HAVE_SYS_SINGLE_THREADED_H 1
-#    else
-#     define HAVE_SYS_SINGLE_THREADED_H 0
-#    endif
+#    define HAVE_SYS_SINGLE_THREADED_H 0
 #   endif
 #   if HAVE_SYS_SINGLE_THREADED_H
 #    include <sys/single_threaded.h>
@@ -2029,7 +2025,7 @@ tzalloc(char const *name)
 }
 
 #ifndef FREE_PRESERVES_ERRNO
-# if ((defined _POSIX_VERSION && 202405 <= _POSIX_VERSION) \
+# if (200809 < _POSIX_VERSION \
       || (defined __GLIBC__ && 2 < __GLIBC__ + (33 <= __GLIBC_MINOR__)) \
       || defined __OpenBSD__ || defined __sun)
 #  define FREE_PRESERVES_ERRNO 1

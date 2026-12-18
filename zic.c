@@ -228,6 +228,7 @@ struct zone {
 
 	struct rule *	z_rules;
 	ptrdiff_t	z_nrules;
+	bool		z_skip;
 
 	struct rule	z_untilrule;
 	zic_t		z_untiltime;
@@ -258,6 +259,7 @@ static int	addtype(zic_t, char const *, bool, bool, bool);
 static void	adjleap(void);
 static void	associate(void);
 static void	checkabbr(char const *);
+static void	check_duplicate_zones();
 static void	check_for_signal(void);
 static void	dolink(const char *, const char *, bool);
 static int	getfields(char *, char **, int);
@@ -1382,6 +1384,7 @@ main(int argc, char **argv)
 	  infile(k, argv[k]);
 	if (errors)
 		return EXIT_FAILURE;
+	check_duplicate_zones();
 	associate();
 	use_safe_temp_permissions();
 	change_directory(directory);
@@ -1905,6 +1908,49 @@ rcomp(const void *cp1, const void *cp2)
 			     r2->r_filenum, r2->r_linenum);
 }
 
+static int
+zrulecmp(void const *cp1, void const *cp2)
+{
+  ptrdiff_t const *i1 = cp1, *i2 = cp2;
+  return strcmp(zones[*i1].z_rule, zones[*i2].z_rule);
+}
+
+static int
+znamecmp(void const *cp1, void const *cp2)
+{
+  ptrdiff_t const *i1 = cp1, *i2 = cp2;
+  return strcmp(zones[*i1].z_name, zones[*i2].z_name);
+}
+
+static void
+check_duplicate_zones(void)
+{
+  ptrdiff_t nz = 0, i;
+  for (i = 0; i < nzones; i++)
+    nz += !!zones[i].z_name;
+  if (1 < nz) {
+    ptrdiff_t *zindex = xmalloc(nz * sizeof *zindex);
+    struct zone *prev;
+    nz = 0;
+    for (i = 0; i < nzones; i++)
+      if (zones[i].z_name)
+	zindex[nz++] = i;
+    qsort(zindex, nz, sizeof *zindex, znamecmp);
+    prev = &zones[zindex[0]];
+    for (i = 1; i < nz; i++) {
+      struct zone *curr = &zones[zindex[i]];
+      if (strcmp(prev->z_name, curr->z_name) == 0) {
+	eat(curr->z_filenum, curr->z_linenum);
+	error(N_("duplicate zone name %s (file \"%s\", line %"PRIdMAX")"),
+	      curr->z_name, filename(prev->z_filenum), prev->z_linenum);
+	curr->z_skip = true;
+      }
+      prev = curr;
+    }
+    free(zindex);
+  }
+}
+
 static void
 associate(void)
 {
@@ -1936,18 +1982,30 @@ associate(void)
 		zp->z_rules = NULL;
 		zp->z_nrules = 0;
 	}
-	for (base = 0; base < nrules; base = out) {
+	if (0 < nzones && 0 < nrules) {
+	  ptrdiff_t *zindex = xmalloc(nzones * sizeof *zindex);
+	  ptrdiff_t zi;
+	  for (zi = 0; zi < nzones; zi++)
+	    zindex[zi] = zi;
+	  zi = 0;
+	  qsort(zindex, nzones, sizeof *zindex, zrulecmp);
+	  for (base = 0; base < nrules; base = out) {
 		rp = &rules[base];
 		for (out = base + 1; out < nrules; ++out)
 			if (strcmp(rp->r_name, rules[out].r_name) != 0)
 				break;
-		for (i = 0; i < nzones; ++i) {
-			zp = &zones[i];
-			if (strcmp(zp->z_rule, rp->r_name) != 0)
-				continue;
+		for (; zi < nzones; zi++)
+		  if (strcmp(rp->r_name, zones[zindex[zi]].z_rule) <= 0)
+		    break;
+		for (j = zi; j < nzones; j++) {
+			zp = &zones[zindex[j]];
+			if (strcmp(rp->r_name, zp->z_rule) != 0)
+			  break;
 			zp->z_rules = rp;
 			zp->z_nrules = out - base;
 		}
+	  }
+	  free(zindex);
 	}
 	for (i = 0; i < nzones; ++i) {
 		zp = &zones[i];
@@ -2238,8 +2296,6 @@ inrule(char **fields, int nfields)
 static bool
 inzone(char **fields, int nfields)
 {
-	register ptrdiff_t i;
-
 	if (nfields < ZONE_MINFIELDS || nfields > ZONE_MAXFIELDS) {
 		error(N_("wrong number of fields on Zone line"));
 		return false;
@@ -2254,16 +2310,6 @@ inzone(char **fields, int nfields)
 		TZDEFRULES);
 	  return false;
 	}
-	for (i = 0; i < nzones; ++i)
-		if (zones[i].z_name != NULL &&
-			strcmp(zones[i].z_name, fields[ZF_NAME]) == 0) {
-				error(N_("duplicate zone name %s"
-					" (file \"%s\", line %"PRIdMAX")"),
-				      fields[ZF_NAME],
-				      filename(zones[i].z_filenum),
-				      zones[i].z_linenum);
-				return false;
-		}
 	return inzsub(fields, nfields, false);
 }
 
@@ -3482,6 +3528,9 @@ outzone(const struct zone *zpfirst, ptrdiff_t zonecount)
 	int max_stringoffset_len = sizeof "-167:59:59" - 1;
 	int max_comma_stringrule_len = (sizeof ",M12.5.6/" - 1
 					+ max_stringoffset_len);
+
+	if (zpfirst->z_skip)
+	  return;
 
 	/* This cannot overflow; see FORMAT_LEN_GROWTH_BOUND.  */
 	max_abbr_len = 2 + max_format_len + max_abbrvar_len;

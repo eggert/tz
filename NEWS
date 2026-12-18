@@ -87,6 +87,10 @@ Unreleased, experimental changes
     zic now warns more effectively about rulesets crossing input file
     boundaries.
 
+    zic is now faster on large inputs by changing some algorithms to
+    have O(N log N) rather than O(N**2) behavior, where N is the
+    number of rules and zones.  (Problem reported by measurerain.)
+
   Changes to commentary
 
     Commentary has been added to clarify the time zone boundary in

@@ -3484,8 +3484,6 @@ outzone(const struct zone *zpfirst, ptrdiff_t zonecount)
 	int max_comma_stringrule_len = (sizeof ",M12.5.6/" - 1
 					+ max_stringoffset_len);
 
-	check_for_signal();
-
 	/* This cannot overflow; see FORMAT_LEN_GROWTH_BOUND.  */
 	max_abbr_len = 2 + max_format_len + max_abbrvar_len;
 	max_envvar_len = 2 * (max_abbr_len + max_stringoffset_len

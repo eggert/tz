@@ -953,6 +953,18 @@ change_directory(char const *dir)
   }
 }
 
+/* Compare the input positions AFILE, ALINE and BFILE, BLINE.
+   Return <0, 0, >0 if before, equal, or after, respectively.
+   This can be used to make a sort stable.  */
+static int
+iposcmp(int afile, lineno aline, int bfile, int bline)
+{
+  /* Although subtracting file numbers cannot overflow,
+     subtracting line numbers can, so be more careful there.  */
+  int cmp = afile - bfile;
+  return cmp ? cmp : (aline > bline) - (aline < bline);
+}
+
 /* Compare the two links A and B, for a stable sort by link name.  */
 static int
 qsort_linkcmp(void const *a, void const *b)
@@ -960,16 +972,8 @@ qsort_linkcmp(void const *a, void const *b)
   struct link const *l = a;
   struct link const *m = b;
   int cmp = strcmp(l->l_linkname, m->l_linkname);
-  if (cmp)
-    return cmp;
-
-  /* The link names are the same.  Make the sort stable by comparing
-     file numbers (where subtraction cannot overflow) and possibly
-     line numbers (where it can).  */
-  cmp = l->l_filenum - m->l_filenum;
-  if (cmp)
-    return cmp;
-  return (l->l_linenum > m->l_linenum) - (l->l_linenum < m->l_linenum);
+  return cmp ? cmp : iposcmp(l->l_filenum, l->l_linenum,
+			     m->l_filenum, m->l_linenum);
 }
 
 /* Compare the string KEY to the link B, for bsearch.  */
@@ -1896,7 +1900,9 @@ static int
 rcomp(const void *cp1, const void *cp2)
 {
   struct rule const *r1 = cp1, *r2 = cp2;
-  return strcmp(r1->r_name, r2->r_name);
+  int cmp = strcmp(r1->r_name, r2->r_name);
+  return cmp ? cmp : iposcmp(r1->r_filenum, r1->r_linenum,
+			     r2->r_filenum, r2->r_linenum);
 }
 
 static void

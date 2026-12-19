@@ -84,6 +84,9 @@ Unreleased, experimental changes
     uses the rare but POSIX-conforming strtol misfeature of additional
     locale-specific subject sequence forms.
 
+    zic now warns more effectively about rulesets crossing input file
+    boundaries.
+
   Changes to commentary
 
     Commentary has been added to clarify the time zone boundary in

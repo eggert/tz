@@ -1913,29 +1913,22 @@ associate(void)
 	register ptrdiff_t i, j, base, out;
 
 	if (1 < nrules) {
+		int warned_filenum = -1;
 		qsort(rules, nrules, sizeof *rules, rcomp);
 		for (i = 0; i < nrules - 1; ++i) {
-			if (strcmp(rules[i].r_name,
-				rules[i + 1].r_name) != 0)
+			if (strcmp(rules[i].r_name, rules[i + 1].r_name) != 0) {
+					warned_filenum = -1;
 					continue;
+			}
 			if (rules[i].r_filenum == rules[i + 1].r_filenum)
 					continue;
-			eat(rules[i].r_filenum, rules[i].r_linenum);
-			warning(N_("same rule name in multiple files"));
+			if (rules[i].r_filenum != warned_filenum) {
+			  eat(rules[i].r_filenum, rules[i].r_linenum);
+			  warning(N_("same rule name in multiple files"));
+			}
+			warned_filenum = rules[i + 1].r_filenum;
 			eat(rules[i + 1].r_filenum, rules[i + 1].r_linenum);
 			warning(N_("same rule name in multiple files"));
-			for (j = i + 2; j < nrules; ++j) {
-				if (strcmp(rules[i].r_name,
-					rules[j].r_name) != 0)
-						break;
-				if (rules[i].r_filenum == rules[j].r_filenum)
-						continue;
-				if (rules[i + 1].r_filenum
-				    == rules[j].r_filenum)
-						continue;
-				break;
-			}
-			i = j - 1;
 		}
 	}
 	for (i = 0; i < nzones; ++i) {

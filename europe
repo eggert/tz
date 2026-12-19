@@ -1436,10 +1436,28 @@ Zone	Europe/Helsinki	1:39:49 -	LMT	1878 May 31
 # Do something similar for the 1891-03-16 transition.  There are similar
 # problems in Algiers, Monaco and Tunis.
 
+# From Dias Malayev (2026-12-16):
+# for the end of summer time in 1916, 1917, 1918, and 1919....
+# Contemporary Paris newspapers and railway instructions place the
+# return to normal time at the start of that Sunday, 00:00 UTC (clocks
+# set back one hour at 01:00 summer time, i.e., 23 hours earlier):
+# ... Le Petit Parisien, 30 September 1916, p. 1, col. 5
+# https://gallica.bnf.fr/ark:/12148/bpt6k565938p/f1.item
+# ... Also Le Petit Journal, 30 September 1916, p. 2, col. 5:
+# https://gallica.bnf.fr/ark:/12148/bpt6k621317w/f2.item
+# ... Le Petit Journal, 6 October 1917, p. 1, col. 2
+# https://gallica.bnf.fr/ark:/12148/bpt6k6216890/f1.item
+# ... Le Petit Parisien, 7 October 1917, p. 2, col. 1
+# https://gallica.bnf.fr/ark:/12148/bpt6k566311r/f2.item
+# ... Le Petit Parisien, 4 October 1918, p. 2, col. 2
+# https://gallica.bnf.fr/ark:/12148/bpt6k566673h/f2.item
+# ... Le Petit Journal, 5 October 1919, p. 1, col. 3 ...
+# https://gallica.bnf.fr/ark:/12148/bpt6k622418v/f1.item
+
 #
 # Rule	NAME	FROM	TO	-	IN	ON	AT	SAVE	LETTER/S
 Rule	France	1916	only	-	Jun	14	23:00s	1:00	S
-Rule	France	1916	1919	-	Oct	Sun>=1	23:00s	0	-
+Rule	France	1916	1919	-	Oct	Sun>=1	 0:00s	0	-
 Rule	France	1917	only	-	Mar	24	23:00s	1:00	S
 Rule	France	1918	only	-	Mar	 9	23:00s	1:00	S
 Rule	France	1919	only	-	Mar	 1	23:00s	1:00	S

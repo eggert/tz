@@ -1135,12 +1135,17 @@ catch_signals(void)
   }
 }
 
+/* If nonnull, the name of a file we created but have not finished with.  */
+static char const *remove_on_signal;
+
 /* If a signal has arrived, terminate zic with appropriate status.  */
 static void
 check_for_signal(void)
 {
   int sig = got_signal;
   if (sig) {
+    if (remove_on_signal)
+      remove(remove_on_signal);
     signal(sig, SIG_DFL);
     raise(sig);
     abort(); /* A bug in 'raise'.  */
@@ -1637,7 +1642,9 @@ open_outfile(char const **outname, char **tempname)
     if (fd < 0)
       err = errno;
     else {
-      FILE *fp = fdopen(fd, "wb");
+      FILE *fp;
+      remove_on_signal = *outname;
+      fp = fdopen(fd, "wb");
       if (fp)
 	return fp;
       err = errno;
@@ -1674,6 +1681,7 @@ rename_dest(char *tempname, char const *name)
       exit(EXIT_FAILURE);
     }
     free(tempname);
+    remove_on_signal = NULL;
   }
 }
 
@@ -1684,6 +1692,7 @@ remove_temp(char const *temp)
   if (remove(temp) < 0)
     fprintf(stderr, _("%s: Can't remove temporary file %s%s%s: %s\n"),
 	    progname, diagdir(temp), diagslash(temp), temp, strerror(errno));
+  remove_on_signal = NULL;
 }
 
 /* Create symlink contents suitable for symlinking TARGET to LINKNAME, as a
@@ -1823,7 +1832,10 @@ dolink(char const *target, char const *linkname, bool staysymlink)
 	    exit(EXIT_FAILURE);
 	  }
 	}
-	if (link_errno != 0) {
+	if (link_errno == 0) {
+	  if (outname != linkname)
+	    remove_on_signal = outname;
+	} else {
 	  bool absolute = *target == '/';
 	  char *linkalloc = absolute ? NULL : relname(target, linkname);
 	  char const *contents = absolute ? target : linkalloc;
@@ -1847,6 +1859,8 @@ dolink(char const *target, char const *linkname, bool staysymlink)
 	  }
 	  free(linkalloc);
 	  if (symlink_errno == 0) {
+	    if (outname != linkname)
+	      remove_on_signal = outname;
 	    if (link_errno != ENOTSUP && link_errno != EEXIST)
 	      warning(N_("symbolic link used because hard link failed: %s"),
 		      strerror(link_errno));

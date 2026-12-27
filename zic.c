@@ -3663,6 +3663,7 @@ outzone(const struct zone *zpfirst, ptrdiff_t zonecount)
 		  for (year = min_year; try_next_year; year = next_year) {
 			if (useuntil && year > zp->z_untilrule.r_hiyear)
 				break;
+			check_for_signal();
 			try_next_year = false;
 			next_year = max_year;
 			/*
@@ -3703,6 +3704,7 @@ outzone(const struct zone *zpfirst, ptrdiff_t zonecount)
 				struct rule *rp;
 				int type;
 
+				check_for_signal();
 				INITIALIZE(ktime);
 				if (useuntil) {
 					/*

@@ -1642,6 +1642,7 @@ open_outfile(char const **outname, char **tempname)
 	return fp;
       err = errno;
       close(fd);
+      remove_temp(*outname);
     }
     if (err == ENOENT && !dirs_made) {
       mkdirs(*outname, true);

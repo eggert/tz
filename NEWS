@@ -65,6 +65,9 @@ Unreleased, experimental changes
     strftime no longer has undefined behavior when tm_yday etc. have
     values like INT_MAX.  (Problem reported by Elvand Lie.)
 
+    zic now removes its temporary files when it has trouble fdopening
+    them after creating them.
+
     zic, when given outlandish input, no longer generates proleptic TZ
     strings that fail to conform to POSIX.1-2024.  (Problem reported
     by Arnav Garg.)  Also, they no longer generate TZ strings with

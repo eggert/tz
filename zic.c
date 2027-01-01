@@ -3836,6 +3836,10 @@ outzone(const struct zone *zpfirst, ptrdiff_t zonecount)
 			  if (defaulttype < 0 && !isdst)
 			    defaulttype = type;
 			  addtt(starttime, type);
+			  if (nonTZlimtime < starttime) {
+			    nonTZlimtime = starttime;
+			    nonTZlimtype = type;
+			  }
 			}
 		}
 		/*
